@@ -37,10 +37,13 @@ let pathCheckBox
 // p5 lifecycle
 // --------------------
 
-function preload () {
+function preload() {
   img = loadImage(`resources/${PLAN_FILE}`)
   locations = loadJSON(`resources/${LOCATIONS_FILE}`)
+
   let centroidFile = getCentroidFileName()
+
+  /*
   preloadedCentroids = loadJSON(
     `resources/${centroidFile}`,
     data => {
@@ -50,14 +53,16 @@ function preload () {
       preloadedCentroids = null
     }
   )
+  */
+  preloadedCentroids = null
 }
 
-function setup () {
+function setup() {
   pixelDensity(1)
   let canvas = createCanvas(img.width, img.height)
   canvas.position(20, 20)
 
-  // /* uncomment this for part 5 of the howto.
+  // uncomment this for part 5 of the howto.
 
   let setupBtn = createButton('Setup')
   setupBtn.position(width - 110, img.height + 25)
@@ -129,7 +134,7 @@ function setup () {
   // uncomment this for part 5 of the howto */
 }
 
-function draw () {
+function draw() {
   background(255)
 
   push()
@@ -184,7 +189,7 @@ function draw () {
   // uncomment this for part 5 of the howto */
 }
 
-function toggleSimulation () {
+function toggleSimulation() {
   if (running) {
     console.log('Simulation paused.')
     noLoop()

@@ -1,0 +1,172 @@
+{
+  "220": {
+    "name": "Yard",
+    "walkable": true
+  },
+  "90": {
+    "name": "Shop A",
+    "walkable": false
+  },
+  "92": {
+    "name": "Shop B",
+    "walkable": false
+  },
+  "94": {
+    "name": "Shop C",
+    "walkable": false
+  },
+  "96": {
+    "name": "Shop D",
+    "walkable": false
+  },
+  "98": {
+    "name": "Shop E",
+    "walkable": false
+  },
+  "100": {
+    "name": "Shop F",
+    "walkable": false
+  },
+  "102": {
+    "name": "Shop G",
+    "walkable": false
+  },
+  "104": {
+    "name": "Shop H",
+    "walkable": false
+  },
+  "106": {
+    "name": "Kiosk A",
+    "walkable": false
+  },
+  "180": {
+    "name": "Shop A zone",
+    "walkable": true,
+    "traffic": 70,
+    "wait": {
+      "type": "time",
+      "min": 8,
+      "max": 45
+    }
+  },
+  "182": {
+    "name": "Shop C zone",
+    "walkable": true,
+    "traffic": 80,
+    "wait": {
+      "type": "time",
+      "min": 10,
+      "max": 60
+    }
+  },
+  "184": {
+    "name": "Shop D zone",
+    "walkable": true,
+    "traffic": 45,
+    "wait": {
+      "type": "time",
+      "min": 15,
+      "max": 90
+    }
+  },
+  "186": {
+    "name": "Shop D zone",
+    "_comment": "'Traffic' refers to the number of seconds between two people arriving at this location, on average.",
+    "walkable": true,
+    "traffic": 80,
+    "wait": {
+      "type": "time",
+      "min": 20,
+      "max": 60
+    }
+  },
+  "188": {
+    "name": "Shop F zone",
+    "walkable": true,
+    "traffic": 120,
+    "wait": {
+      "type": "time",
+      "min": 10,
+      "max": 60
+    }
+  },
+  "190": {
+    "name": "Shop G zone",
+    "walkable": true,
+    "traffic": 75,
+    "wait": {
+      "type": "time",
+      "min": 10,
+      "max": 60
+    }
+  },
+  "192": {
+    "name": "Shop H zone",
+    "walkable": true,
+    "traffic": 150,
+    "wait": {
+      "type": "time",
+      "min": 10,
+      "max": 100
+    }
+  },
+  "194": {
+    "name": "Kiosk A zone",
+    "_comment": "'Traffic' refers to the number of seconds between two people arriving at this location, on average.",
+    "walkable": true,
+    "traffic": 60,
+    "wait": {
+      "type": "time",
+      "min": 10,
+      "max": 100
+    }
+  },
+  "255": {
+    "name": "YARD 2",
+    "walkable": true,
+    "wait": null
+  },
+  "50": {
+    "name": "background",
+    "walkable": false
+  },
+  "0": {
+    "name": "Column",
+    "walkable": false
+  },
+  "entry_one": {
+    "name": "entry_one",
+    "walkable": true,
+    "traffic": 20,
+    "wait": null,
+    "rect": [30, 100, 70, 70]
+  },
+  "entry_two": {
+    "name": "entry_two",
+    "walkable": true,
+    "traffic": 30,
+    "wait": null,
+    "rect": [200, 10, 100, 50]
+  },
+  "entry_three": {
+    "name": "entry_three",
+    "walkable": true,
+    "traffic": 20,
+    "wait": null,
+    "rect": [840, 100, 60, 60]
+  },
+  "entry_four": {
+    "name": "entry_four",
+    "walkable": true,
+    "traffic": 30,
+    "wait": null,
+    "rect": [250, 500, 100, 35]
+  },
+  "entry_five": {
+    "name": "entry_five",
+    "walkable": true,
+    "traffic": 20,
+    "wait": null,
+    "rect": [870, 385, 50, 100]
+  }
+}

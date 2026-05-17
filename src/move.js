@@ -1,7 +1,7 @@
 class Move {
   static _nextId = 1
 
-  constructor (person, targetWaypointVec, graph) {
+  constructor(person, targetWaypointVec, graph) {
     this.person = person
     this.graph = graph
 
@@ -18,56 +18,102 @@ class Move {
     this.recalculatePath()
   }
 
-  recalculatePath () {
-    const g = this.graph.clone()
-    const startName = `__start_${this._uid}`
-    const goalName = `__goal_${this._uid}`
+  recalculatePath() {
+    const startPos = this.person.position.copy()
+    const goalPos = this.finalTargetWaypoint.copy()
 
-    const startLoc = new Location(
-      startName,
-      -1,
-      'waypoint',
-      'null',
-      this.person.position.copy()
-    )
-    const goalLoc = new Location(
-      goalName,
-      -2,
-      'waypoint',
-      'null',
-      this.finalTargetWaypoint.copy()
-    )
+    // 1. Direct line of sight optimization
+    if (spaceManager.visibilityTest(startPos, goalPos)) {
+      this.path = [startPos, goalPos]
+      this.pathIndex = 1
+      this.targetWaypoint = this.path[this.pathIndex]
+      this.isMovingToFinalTarget = true
+      return
+    }
 
-    g.addNode(startLoc)
-    g.addNode(goalLoc)
+    // 2. Find best entry and exit waypoints using Quadtree & Triangle Inequality
+    const findBestWaypoint = (sourcePos, oppositePos, isStart) => {
+      let bestWpLoc = null
+      let bestScore = Infinity
 
-    const connect = srcLoc => {
-      for (let key in g.nodes) {
-        const other = g.nodes[key]
-        if (!other || !other.waypoint || other.name === srcLoc.name) continue
-        if (spaceManager.visibilityTest(srcLoc.waypoint, other.waypoint)) {
-          const w = p5.Vector.dist(srcLoc.waypoint, other.waypoint)
-          g.addEdge(srcLoc.name, other.name, w)
+      // Rigorous Density Calculation: Average distance between waypoints
+      let mapArea = width * height
+      let numWaypoints = spaceManager.centroids ? spaceManager.centroids.length : 36
+      let densityRadius = Math.sqrt(mapArea / Math.max(1, numWaypoints))
+
+      // Helper function to score candidates
+      const evaluateCandidates = (candidates) => {
+        for (let item of candidates) {
+          let loc = item.userData
+          // Ensure it's a valid waypoint node in our graph
+          if (!loc || !loc.name || !this.graph.nodes[loc.name]) continue
+
+          if (spaceManager.visibilityTest(sourcePos, loc.waypoint)) {
+            let d1 = p5.Vector.dist(sourcePos, loc.waypoint)
+            let d2 = p5.Vector.dist(loc.waypoint, oppositePos)
+            let score = d1 + d2
+
+            if (score < bestScore) {
+              bestScore = score
+              bestWpLoc = loc
+            }
+          }
         }
       }
+
+      // Step 1: Try the person's cone of perception first (only if this is the start node)
+      if (isStart && this.person.perceptionCone) {
+        let coneCandidates = spaceManager.qt.query(this.person.perceptionCone) || []
+        evaluateCandidates(coneCandidates)
+      }
+
+      // Step 2: Fallback to a circular search if the cone found nothing, or if this is the goal node
+      let searchRadius = densityRadius
+      let maxSearch = Math.max(width, height)
+      
+      while (!bestWpLoc && searchRadius < maxSearch * 2) {
+        let range = new QtCir(sourcePos.x, sourcePos.y, searchRadius)
+        let circleCandidates = spaceManager.qt.query(range) || []
+        
+        evaluateCandidates(circleCandidates)
+        
+        searchRadius *= 2 // Expand search if no visible waypoints found
+      }
+      return bestWpLoc
     }
 
-    connect(startLoc)
-    connect(goalLoc)
+    const startLoc = findBestWaypoint(startPos, goalPos, true)
+    const endLoc = findBestWaypoint(goalPos, startPos, false)
 
+    if (!startLoc || !endLoc) {
+      // Fallback if totally stuck
+      this.path = [startPos, goalPos]
+      this.pathIndex = 1
+      this.targetWaypoint = goalPos
+      this.isMovingToFinalTarget = true
+      return
+    }
+
+    // 3. Run A* on the original, static graph
     let namePath
-    if (spaceManager.visibilityTest(startLoc.waypoint, goalLoc.waypoint)) {
-      namePath = [startName, goalName]
+    if (startLoc.name === endLoc.name) {
+      namePath = [startLoc.name]
     } else {
-      namePath = findPath(g, startName, goalName)
+      namePath = findPath(this.graph, startLoc.name, endLoc.name)
     }
 
-    this.path = namePath.map(n => g.getNode(n).waypoint)
+    // Convert node names back to waypoints
+    let waypointPath = namePath.map(n => this.graph.nodes[n].waypoint)
 
+    // Append the actual start and end positions
+    this.path = [startPos, ...waypointPath, goalPos]
+
+    // 4. Prune line of sight
     if (this.path.length >= 2) {
       this.path = this._pruneLineOfSight(this.path)
     }
 
+    // 5. Assign targets
     if (this.path.length > 1) {
       this.pathIndex = 1
       this.targetWaypoint = this.path[this.pathIndex]
@@ -79,7 +125,7 @@ class Move {
     }
   }
 
-  isFinished () {
+  isFinished() {
     if (!this.isMovingToFinalTarget) return false // 🔒 never finish early
 
     const dist = p5.Vector.dist(this.person.position, this.finalTargetWaypoint)
@@ -102,7 +148,7 @@ class Move {
     return false
   }
 
-  move () {
+  move() {
     /*
     if (frameCount % floor(frameRate()) === 0) {
       this.recalculatePath()
@@ -131,20 +177,22 @@ class Move {
       }
     }
 
-    let combinedForce = this.applyBehaviorForces()
-    this.person.applyForce(combinedForce)
-
-    // Semi-implicit Euler
-    this.person.velocity.add(p5.Vector.mult(this.person.acceleration, dt))
-    this.person.velocity.limit(this.person.maxSpeed)
-    if (this.person.velocity.mag() < this.person.minSpeed) {
-      this.person.velocity.setMag(this.person.minSpeed)
+    // Semi-implicit Euler (Only for Person, Walker handles its own physics)
+    if (!(this.person instanceof Walker)) {
+      let combinedForce = this.applyBehaviorForces()
+      this.person.applyForce(combinedForce)
+      
+      this.person.velocity.add(p5.Vector.mult(this.person.acceleration, dt))
+      this.person.velocity.limit(this.person.maxSpeed)
+      if (this.person.velocity.mag() < this.person.minSpeed) {
+        this.person.velocity.setMag(this.person.minSpeed)
+      }
+      this.person.position.add(p5.Vector.mult(this.person.velocity, dt))
+      this.person.acceleration.mult(0)
     }
-    this.person.position.add(p5.Vector.mult(this.person.velocity, dt))
-    this.person.acceleration.mult(0)
   }
 
-  getAdaptiveWeights () {
+  getAdaptiveWeights() {
     let weights = {
       queueing: 1.2,
       cohesion: 0.25,
@@ -198,7 +246,7 @@ class Move {
     return weights
   }
 
-  applyBehaviorForces () {
+  applyBehaviorForces() {
     let combined = createVector(0, 0)
     const weights = this.getAdaptiveWeights()
     if (this.person.activity?.state === 'MOVING') {
@@ -228,7 +276,7 @@ class Move {
   }
 
   // --- Queueing (acceleration) ---
-  queueing () {
+  queueing() {
     let steering = createVector()
     let total = 0
     if (this.person.velocity.mag() === 0) return steering
@@ -273,7 +321,7 @@ class Move {
     return steering
   }
 
-  cohesion () {
+  cohesion() {
     let sum = createVector()
     let total = 0
 
@@ -300,7 +348,7 @@ class Move {
     return createVector()
   }
 
-  alignment () {
+  alignment() {
     let sum = createVector()
     let total = 0
 
@@ -326,7 +374,7 @@ class Move {
     return createVector()
   }
 
-  seek (target, arrive) {
+  seek(target, arrive) {
     let desired = p5.Vector.sub(target, this.person.position)
     let d = desired.mag()
     if (d === 0) return createVector(0, 0)
@@ -342,7 +390,7 @@ class Move {
     return steer
   }
 
-  avoidStaticObstacles () {
+  avoidStaticObstacles() {
     // Rays: forward + cone edges
     let rayAngles = [
       0,
@@ -403,7 +451,7 @@ class Move {
     return steering
   }
 
-  evaluate_obstacles () {
+  evaluate_obstacles() {
     const dyn = this.person.currentlyPerceivedThings.dynamic
     if (!dyn || dyn.length === 0) {
       return createVector(0, 0)
@@ -455,7 +503,7 @@ class Move {
     return createVector(0, 0)
   }
 
-  wander () {
+  wander() {
     let wanderPoint = this.person.velocity.copy()
     wanderPoint.setMag(this.person.perceptionCone.r)
     wanderPoint.add(this.person.position)
@@ -470,7 +518,7 @@ class Move {
     return wanderForce
   }
 
-  bounds () {
+  bounds() {
     let steer = createVector(0, 0)
     let margin = this.person.seeing_Distance
     if (this.person.position.x < margin) steer.x = this.person.maxAccel
@@ -482,7 +530,7 @@ class Move {
     return steer
   }
 
-  _pruneLineOfSight (vecs) {
+  _pruneLineOfSight(vecs) {
     if (vecs.length <= 2) return vecs
     const pruned = [vecs[0]]
     let i = 0
@@ -498,7 +546,7 @@ class Move {
     return pruned
   }
 
-  showPath () {
+  showPath() {
     if (this.path && this.path.length > 1) {
       push()
       noFill()
@@ -522,7 +570,7 @@ class Move {
     }
   }
 
-  showTarget () {
+  showTarget() {
     if (this.finalTargetWaypoint) {
       push()
       strokeWeight(2)

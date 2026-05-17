@@ -1,23 +1,23 @@
 class PeopleManager {
-  constructor (spaceManager) {
+  constructor(spaceManager) {
     this.spaceManager = spaceManager
     this.persons = []
     this.spawnRateLambda = 1 / 15
   }
 
-  initAgents (num) {
+  initAgents(num) {
     this.persons = []
     for (let i = 0; i < num; i++) {
       this.spawnPerson()
     }
   }
 
-  resetAndInit (num) {
+  resetAndInit(num) {
     this.persons = []
     this.initAgents(num)
   }
 
-  updateAllPerceptions () {
+  updateAllPerceptions() {
     this.populate_qtree()
     for (let p of this.persons) {
       // --- Update cone geometry ---
@@ -84,13 +84,22 @@ class PeopleManager {
     }
   }
 
-  run () {
+  run() {
     this.poissonSpawn()
     this.commuterSpawn()
     this.updateAllPerceptions()
     for (let i = this.persons.length - 1; i >= 0; i--) {
-      this.persons[i].activity.run()
-      if (this.persons[i].activity.completed) {
+      let p = this.persons[i]
+
+      // Run high-level activity logic (state machine)
+      p.activity.run()
+
+      // Run low-level physics (Walker SFM)
+      if (p instanceof Walker) {
+        p.update(1 / FPS)
+      }
+
+      if (p.activity.completed) {
         //console.log('Removing ' + this.persons[i].id)
         this.persons.splice(i, 1)
       }
@@ -98,13 +107,13 @@ class PeopleManager {
     this.obstacles = this.persons
   }
 
-  showPeople () {
+  showPeople() {
     for (let person of this.persons) {
       person.show()
     }
   }
 
-  showPaths () {
+  showPaths() {
     for (let person of this.persons) {
       person.activity?.currentMove?.showPath?.()
       person.activity?.currentMove?.showTarget?.()
@@ -112,7 +121,7 @@ class PeopleManager {
   }
 
   // --- Train arrival wave state ---
-  triggerCommuterArrival () {
+  triggerCommuterArrival() {
     // number of commuters for this wave
     const n = floor(random(120, 240)) // 60–120
     const secs = random(420, 720) // 10–15 min
@@ -129,7 +138,7 @@ class PeopleManager {
     )
   }
 
-  commuterSpawn () {
+  commuterSpawn() {
     if (!this.commuterWave) return
 
     let w = this.commuterWave
@@ -149,7 +158,7 @@ class PeopleManager {
     w.framesLeft--
   }
 
-  commuter () {
+  commuter() {
     let enter_in = 'entry_two'
     let possible_exits = [
       'entry_one',
@@ -171,7 +180,7 @@ class PeopleManager {
     const spawnAt = random(entryLoc.pixels)
     exitLoc.selectWeightedWaypoint()
 
-    let person = new Person(
+    let person = new Walker(
       spawnAt.x,
       spawnAt.y,
       pixelsPerMeter,
@@ -192,7 +201,7 @@ class PeopleManager {
     this.persons.push(person)
   }
 
-  poissonSpawn () {
+  poissonSpawn() {
     // base lambda from JSON demand (per second)
     const lambdaPerSecond = this.deriveSpawnRate()
     // scale by busyness slider (0.5x..2x)
@@ -208,7 +217,7 @@ class PeopleManager {
     }
   }
 
-  spawnPerson () {
+  spawnPerson() {
     const entry = this.pickWeighted(this.spaceManager.entryLocations, loc =>
       typeof loc?.traffic === 'number' && loc.traffic > 0 ? loc.traffic : 1
     )
@@ -220,7 +229,7 @@ class PeopleManager {
     const activities = []
 
     // Person now expects physical params (same call signature as before)
-    let person = new Person(
+    let person = new Walker(
       spawnPos.x,
       spawnPos.y,
       pixelsPerMeter,
@@ -281,18 +290,18 @@ class PeopleManager {
     this.persons.push(person)
   }
 
-  recalculateAllPaths () {
+  recalculateAllPaths() {
     for (let person of this.persons) {
       person.activity.recalculatePath()
     }
   }
 
-  reset () {
+  reset() {
     this.persons = []
     this.obstacles = []
   }
 
-  deriveSpawnRate () {
+  deriveSpawnRate() {
     let sum = 0
     //1/traffic (stored in rate) gives the people per second.
     for (let loc of this.spaceManager.subGoalLocations) {
@@ -304,7 +313,7 @@ class PeopleManager {
     return sum
   }
 
-  pickWeighted (arr, weightFn) {
+  pickWeighted(arr, weightFn) {
     let weights = arr.map(item => Math.max(0, weightFn(item)) || 0)
     let total = weights.reduce((a, b) => a + b, 0)
 
@@ -322,7 +331,7 @@ class PeopleManager {
     return arr[arr.length - 1] // fallback
   }
 
-  populate_qtree () {
+  populate_qtree() {
     this.spaceManager.qt.clear()
     for (let p of this.persons) {
       let pt = new QtPt(p.position.x, p.position.y, p)
@@ -336,7 +345,7 @@ class PeopleManager {
     }
   }
 
-  identify_possible_meetings () {
+  identify_possible_meetings() {
     this.populate_qtree()
     for (let p of this.persons) {
       angleMode(RADIANS)
@@ -344,7 +353,7 @@ class PeopleManager {
       let pos = p.position
       let fov = 5 / 18
       let range = new QtCone(pos.x, pos.y, angle, fov, p.seeing_Distance * 5)
-      let finds = this.qt.query(range)
+      let finds = this.spaceManager.qt.query(range)
       for (let f of finds) {
         let other = f.userData
         if (other !== p) {
@@ -374,7 +383,7 @@ class PeopleManager {
 }
 
 // Utility for squared distance
-function distSq (x1, y1, x2, y2) {
+function distSq(x1, y1, x2, y2) {
   let dx = x1 - x2
   let dy = y1 - y2
   return dx * dx + dy * dy

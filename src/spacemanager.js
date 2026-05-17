@@ -1,5 +1,5 @@
 class SpaceManager {
-  constructor (img, locationsData, k, qtcap) {
+  constructor(img, locationsData, k, qtcap) {
     this.img = img
     this.locationsData = locationsData
     this.locationGrid = []
@@ -22,7 +22,7 @@ class SpaceManager {
     this.count = 0
   }
 
-  setupEnvironment () {
+  setupEnvironment() {
     this.img.loadPixels()
     this.locationGrid = Array(this.img.width)
       .fill(null)
@@ -59,7 +59,7 @@ class SpaceManager {
     this.makeQTree()
   }
 
-  loadCentroidsOrGenerate () {
+  loadCentroidsOrGenerate() {
     if (preloadedCentroids) {
       if (Array.isArray(preloadedCentroids)) {
         this.centroids = preloadedCentroids.map(d => createVector(d.x, d.y))
@@ -83,7 +83,7 @@ class SpaceManager {
     this.saveCentroids()
   }
 
-  saveCentroids () {
+  saveCentroids() {
     const fileName = getCentroidFileName()
     saveJSON(
       this.centroids.map(c => ({ x: c.x, y: c.y })),
@@ -94,7 +94,7 @@ class SpaceManager {
     )
   }
 
-  populate_entries_and_subgoals () {
+  populate_entries_and_subgoals() {
     // 1) Entries: keys that start with "entry_"
     for (const [key, cfg] of Object.entries(this.locationsData)) {
       if (key.startsWith('entry_') && cfg && Array.isArray(cfg.rect)) {
@@ -134,10 +134,11 @@ class SpaceManager {
     }
   }
 
-  voronoi_generate_waypoints () {
+  voronoi_generate_waypoints() {
     //1. Initialize centroids. Favoring narrow corridors.
     // --- Step A: Scan walkable pixels for corridor candidates ---
     // --- Step A: Scan walkable pixels for corridor candidates ---
+    /*
     let corridorScores = []
     const CLEARANCE_THRESHOLD = 60 // px (~3m)
     for (let pixel of this.walkableSet) {
@@ -224,16 +225,23 @@ class SpaceManager {
     console.log(
       `Seeded ${k_uniform} uniform + ${k_corridor} corridor-biased centroids`
     )
+      */
 
-    /*
-    
     // 1. Initialize centroids randomly from the walkable set
     for (let i = 0; i < this.k; i++) {
       let randomPixel = random(this.walkableSet)
       this.centroids.push(randomPixel)
       this.colors.push(color(random(255), random(255), random(255)))
     }
-      */
+
+    // Create a smaller sample of the walkable set for much faster K-Means
+    // 10000 pixels is usually plenty to get a good shape without slowing down the browser.
+    let sampleSize = Math.min(10000, this.walkableSet.length)
+    let sampleSet = []
+    for (let i = 0; i < sampleSize; i++) {
+      let randomPixel = random(this.walkableSet)
+      sampleSet.push(randomPixel)
+    }
 
     // 2. Main k-means loop
     while (true) {
@@ -243,7 +251,8 @@ class SpaceManager {
         .fill(null)
         .map(() => ({ x: 0, y: 0, count: 0 }))
 
-      for (let pixel of this.walkableSet) {
+      // Use the smaller sampleSet instead of the full this.walkableSet
+      for (let pixel of sampleSet) {
         let nearestCentroidIndex = -1
         let minDist = Infinity
         for (let i = 0; i < this.centroids.length; i++) {
@@ -301,7 +310,7 @@ class SpaceManager {
     this.convertCentroidsIntoLocations()
   }
 
-  convertCentroidsIntoLocations () {
+  convertCentroidsIntoLocations() {
     for (let i = 0; i < this.centroids.length; i++) {
       let locName = `voronoi_wp_${i}`
 
@@ -337,7 +346,7 @@ class SpaceManager {
     }
   }
 
-  buildGraph () {
+  buildGraph() {
     for (let i = 0; i < this.locationList.length; i++) {
       for (let j = i + 1; j < this.locationList.length; j++) {
         let a = this.locationList[i]
@@ -357,7 +366,7 @@ class SpaceManager {
     }
   }
 
-  showWaypoints () {
+  showWaypoints() {
     // Draw edges
     for (let nodeName in this.locationGraph.edges) {
       let edges = this.locationGraph.edges[nodeName]
@@ -389,7 +398,7 @@ class SpaceManager {
     }
   }
 
-  findRandomWalkablePosition () {
+  findRandomWalkablePosition() {
     let attempts = 0
     while (attempts < 500) {
       let x = random(width)
@@ -403,7 +412,7 @@ class SpaceManager {
     return null
   }
 
-  isObstacle (x, y) {
+  isObstacle(x, y) {
     let floor_x = floor(x)
     let floor_y = floor(y)
 
@@ -426,7 +435,7 @@ class SpaceManager {
     return false // otherwise obstacle
   }
 
-  visibilityTest (a, b) {
+  visibilityTest(a, b) {
     let steps = p5.Vector.dist(a, b)
     let visib = true
     for (let i = 0; i <= steps; i++) {
@@ -440,7 +449,7 @@ class SpaceManager {
     return true
   }
 
-  snapToNearestWalkable (position) {
+  snapToNearestWalkable(position) {
     let nearest = null
     let bestDist = Infinity
     for (let p of this.walkableSet) {
@@ -453,14 +462,14 @@ class SpaceManager {
     return nearest ? nearest.copy() : position
   }
 
-  makeQTree () {
+  makeQTree() {
     this.qtboundary = new QtRt(0, 0, img.width, img.height)
     this.qt = new Quadtree(this.qtboundary, this.qtcapacity)
   }
 }
 
 class Location {
-  constructor (name, id, type, config, waypoint = null) {
+  constructor(name, id, type, config, waypoint = null) {
     this.name = name
     this.id = id
     this.type = type
@@ -481,7 +490,7 @@ class Location {
     }
   }
 
-  populateFromRect (locationGrid, walkable) {
+  populateFromRect(locationGrid, walkable) {
     if (this.type === 'entry' && this.rect) {
       const [x, y, w, h] = this.rect
       for (let i = x; i < x + w; i++) {
@@ -494,7 +503,7 @@ class Location {
     }
   }
 
-  populatePixels (locationGrid) {
+  populatePixels(locationGrid) {
     if (this.type === 'pixel') {
       for (let i = 0; i < locationGrid.length; i++) {
         for (let j = 0; j < locationGrid[i].length; j++) {
@@ -510,7 +519,7 @@ class Location {
     }
   }
 
-  populatePixelsbyDims (x, y, w, h, walkable, locGrid) {
+  populatePixelsbyDims(x, y, w, h, walkable, locGrid) {
     if (this.type === 'pixel') {
       for (let i = x; i < x + w; i++) {
         for (let j = y; j < y + h; j++) {
@@ -524,7 +533,7 @@ class Location {
     }
   }
 
-  calculateCentroid () {
+  calculateCentroid() {
     if (
       (this.type === 'pixel' || this.type === 'entry') &&
       this.pixels.length > 0
@@ -562,14 +571,14 @@ class Location {
     }
   }
 
-  selectWaypoint () {
+  selectWaypoint() {
     if (this.type === 'pixel' && this.pixels.length > 0) {
       const randomPixel = random(this.pixels)
       this.waypoint = createVector(randomPixel.x, randomPixel.y)
     }
   }
 
-  selectWeightedWaypoint () {
+  selectWeightedWaypoint() {
     if (
       (this.type === 'pixel' || this.type === 'entry') &&
       this.pixels.length > 0
@@ -612,7 +621,7 @@ class Location {
     }
   }
 
-  contains (pos) {
+  contains(pos) {
     if (this.type === 'pixel') {
       return this.pixelSet.has(`${floor(pos.x)},${floor(pos.y)}`)
     } else if (this.type === 'zone' && this.zoneCenter) {
